@@ -131,6 +131,11 @@ final class ConnectionManager {
 
     late void Function() retryHandler;
 
+    // The controller owned by this connect call's latest attempt. A later
+    // connect() replaces [_subscriptionsChanged] with its own controller, which
+    // we must not close when this (superseded) attempt completes.
+    StreamController<void>? ownSubscriptionsChanged;
+
     Future<void> connectWithSyncLock() async {
       assert(!thisConnectAborter.aborted);
 
@@ -138,7 +143,8 @@ final class ConnectionManager {
       // miss any events between the current snapshot and when the
       // implementation actually starts listening. That also means that we'll
       // need a new controller per internal connect attempt.
-      final subscriptionsChanged = _subscriptionsChanged = StreamController();
+      final subscriptionsChanged = _subscriptionsChanged =
+          ownSubscriptionsChanged = StreamController();
 
       _currentOptions = options;
       // ignore: invalid_use_of_protected_member
@@ -162,8 +168,10 @@ final class ConnectionManager {
     // If the sync encounters a failure without being aborted, retry
     retryHandler = Zone.current.bindCallback(() async {
       _activeGroup.syncConnectMutex.lock(() async {
-        _subscriptionsChanged?.close();
-        _subscriptionsChanged = null;
+        ownSubscriptionsChanged?.close();
+        if (identical(_subscriptionsChanged, ownSubscriptionsChanged)) {
+          _subscriptionsChanged = null;
+        }
 
         // Is this still supposed to be active? (abort is only called within
         // mutex)

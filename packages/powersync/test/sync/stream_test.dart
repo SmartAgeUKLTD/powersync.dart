@@ -235,6 +235,31 @@ void main() {
     expect(syncService.controller.hasListener, isTrue);
   });
 
+  test('forwards subscriptions after a superseded connect() attempt', () async {
+    await waitForConnection(expectNoWarnings: false);
+
+    // Calling connect() again aborts the first attempt. Its completion handler
+    // runs afterwards, and must not tear down the new attempt's subscription
+    // controller.
+    // The mock serves one response at a time, so reset it for the second
+    // request.
+    await syncService.clearEvents();
+    await connect();
+    await syncService.waitForListener;
+    await pumpEventQueue();
+
+    // Adding a subscription should make the active client restart the request
+    // (closing the HTTP response) without any further server line.
+    final didStop = Completer<void>();
+    syncService.controller.onCancel = () {
+      didStop.complete();
+    };
+    final subscription = await database.syncStream('a').subscribe();
+
+    await didStop.future.timeout(const Duration(seconds: 5));
+    subscription.unsubscribe();
+  });
+
   test('subscriptions update while offline', () async {
     final stream = StreamQueue(database.statusStream);
 
