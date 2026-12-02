@@ -132,7 +132,9 @@ class StreamingSyncImplementation implements StreamingSync {
   @override
   void updateSubscriptions(List<SubscribedStream> streams) {
     _activeSubscriptions = streams;
-    if (_nonLineSyncEvents.hasListener) {
+    // abort() closes the controller before its listener is cancelled: a change
+    // that lands in between is dropped, as the sync client is going away.
+    if (_nonLineSyncEvents.hasListener && !_nonLineSyncEvents.isClosed) {
       _nonLineSyncEvents.add(HandleChangedSubscriptions(streams));
     }
   }

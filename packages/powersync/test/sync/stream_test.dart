@@ -260,6 +260,22 @@ void main() {
     subscription.unsubscribe();
   });
 
+  test(
+    'a subscription change while the sync client closes is dropped',
+    () async {
+      await waitForConnection();
+      final sync = database.lastSync!;
+
+      // abort() closes the event controller at once; its listener is cancelled
+      // later, so a subscription change that lands in between must be dropped,
+      // not added to the closed controller ("Cannot add new events after calling
+      // close").
+      final aborted = sync.abort();
+      sync.updateSubscriptions(const []);
+      await aborted;
+    },
+  );
+
   test('subscriptions update while offline', () async {
     final stream = StreamQueue(database.statusStream);
 
