@@ -177,6 +177,9 @@ final class TestCustomCheckpointConnector extends TestConnector
 final class TestDatabase extends BasePowerSyncDatabase {
   Client? httpClient;
 
+  /// The sync client of the latest connect, so a test can drive it directly.
+  StreamingSyncImplementation? lastSync;
+
   TestDatabase({
     required super.database,
     required super.logger,
@@ -207,6 +210,7 @@ final class TestDatabase extends BasePowerSyncDatabase {
       ], throttle: const Duration(milliseconds: 10)),
       activeSubscriptions: initiallyActiveStreams,
     );
+    lastSync = impl;
     impl.statusStream.listen(setStatus);
 
     asyncWorkZone.run(impl.streamingSync);
